@@ -120,10 +120,16 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 16px 30p
   header,.chips{padding-left:max(24px,calc((100% - 1680px)/2));padding-right:max(24px,calc((100% - 1680px)/2))}
   .search,.tabs{max-width:560px}
   main{max-width:1728px;padding:12px 24px 40px}
-  main.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;align-items:start}
-  main.grid>.count,main.grid>.section,main.grid>.empty{grid-column:1/-1;margin-bottom:0}
-  main.grid>.offer,main.grid>.place{margin-bottom:0}
-  main.grid .pic{aspect-ratio:auto;height:clamp(200px,calc(100vh - 500px),360px)}
+  /* Every card in a list gets the same height (the tallest one's): equal rows via 1fr,
+     buttons pinned to the card bottom so they line up across the row. */
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));grid-auto-rows:1fr;
+    gap:16px;margin-bottom:16px}
+  .cards>.offer,.cards>.place{margin-bottom:0;display:flex;flex-direction:column}
+  .cards .offer .body{flex:1;display:flex;flex-direction:column}
+  .cards .until{align-self:flex-start}
+  .cards .actions{margin-top:auto;padding-top:12px}
+  .cards .place .links{margin-top:auto;padding-top:8px}
+  .cards .pic{flex:none;aspect-ratio:auto;height:clamp(150px,calc(100vh - 480px),360px)}
   main:not(.grid){max-width:720px}
 }
 </style>
@@ -248,11 +254,16 @@ function offersView() {
   // Like Kufar VIP: the paid copy sits in the top slots, the regular card stays in the list.
   const vip = items.filter(o => o.id in vipRank && o !== day)
     .sort((a, b) => vipRank[a.id] - vipRank[b.id]).slice(0, VIP_SLOTS);
-  const promo = (day ? offerCard(day, "day") : "")
-    + (vip.length ? `<div class="section">Спецпредложения</div>` + vip.map(o => offerCard(o, "vip")).join("") : "");
+  const promo = (day ? cards(offerCard(day, "day")) : "")
+    + (vip.length ? `<div class="section">Спецпредложения</div>` + cards(vip.map(o => offerCard(o, "vip")).join("")) : "");
   return `<div class="count">${items.length} ${plural(items.length, "акция", "акции", "акций")} рядом</div>` + promo
     + (promo ? `<div class="section">Все акции</div>` : "")
-    + items.map(o => offerCard(o, "plain")).join("");
+    + cards(items.map(o => offerCard(o, "plain")).join(""));
+}
+
+// A run of cards; on desktop it becomes an equal-height grid (see .cards).
+function cards(html) {
+  return `<div class="cards">${html}</div>`;
 }
 
 function placesView() {
@@ -263,7 +274,7 @@ function placesView() {
     .sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0) || a.name.localeCompare(b.name, "ru"));
   if (!items.length) return `<div class="empty">Ничего не нашлось.</div>`;
   return `<div class="count">${items.length} ${plural(items.length, "место", "места", "мест")}</div>` +
-    items.map(p => {
+    cards(items.map(p => {
       const c = CATS[p.category], n = counts[p.id];
       return `<div class="place"><div class="top"><div>
           <div class="who"><span class="dot" style="background:${c[1]}"></span>${c[0]}</div>
@@ -276,7 +287,7 @@ function placesView() {
           ${mapUrl(p) ? `<a href="${mapUrl(p)}" target="_blank" rel="noopener">На карте</a>` : ""}
           ${p.website ? `<a href="${p.website}" target="_blank" rel="noopener">Сайт</a>` : ""}
         </div></div>`;
-    }).join("");
+    }).join(""));
 }
 
 // Daily knockout cup: one match a day from DATA.battle.start, pairs in seed order,
