@@ -18,6 +18,10 @@ html,body{margin:0;background:var(--bg);color:var(--ink);
 a{color:inherit}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;
   border-bottom:1px solid var(--line)}
+/* iOS 26 Safari / Telegram draw the page under a translucent top bar: the sticky header
+   stops below it and the feed showed through above. Paint the page background up there. */
+header::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:100vh;
+  background:var(--bg);pointer-events:none}
 .brand{display:flex;align-items:baseline;gap:8px}
 .brand b{font-size:22px;letter-spacing:-.3px}
 .brand span{color:var(--muted);font-size:14px}
@@ -51,6 +55,9 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
 .offer .body{padding:12px 14px 14px}
 .who{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.offer .who b{font-size:17px;color:var(--ink)}
+.offer .who .dot{width:9px;height:9px}
+.offer .addr{font-size:15px;color:var(--muted);margin:1px 0 0 15px}
 .offer h3{margin:6px 0 4px;font-size:17px;line-height:1.25}
 .kind{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
   color:var(--accent);margin-bottom:2px}
@@ -75,7 +82,7 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
 .place b{font-size:16px}
 .badge{flex:none;font-size:12px;font-weight:700;color:var(--accent);background:var(--accent-soft);
   padding:2px 8px;border-radius:6px;cursor:pointer;border:0}
-.meta{color:var(--muted);font-size:13px;margin-top:3px}
+.meta{color:var(--muted);font-size:15px;margin-top:3px}
 .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:14px}
 .links a{color:var(--accent);text-decoration:none;font-weight:600}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
@@ -257,7 +264,8 @@ function offerCard(o, mode) {
     ${mode === "day" ? `<div class="ribbon">★ Предложение дня</div>` : ""}
     ${o.image ? `<div class="pic"><img class="fill" src="${o.image}" alt=""><img loading="lazy" src="${o.image}" alt=""></div>` : ""}
     <div class="body">
-      <div class="who"><span class="dot" style="background:${c[1]}"></span>${esc(p.name)} · ${esc(p.address || c[0])}${paid ? `<span class="ad">Реклама</span>` : ""}</div>
+      <div class="who"><span class="dot" style="background:${c[1]}"></span><b>${esc(p.name)}</b>${paid ? `<span class="ad">Реклама</span>` : ""}</div>
+      <div class="addr">${esc(p.address || c[0])}</div>
       <h3><span class="kind">${KINDS[o.kind] || "Акция"}</span>${esc(o.title)}</h3>
       ${o.details ? `<p>${esc(o.details)}</p>` : ""}
       <div class="row2"><span class="until${soft ? " soft" : ""}">${u}</span>${shareLinks(o, p)}</div>
