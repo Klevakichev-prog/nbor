@@ -107,10 +107,25 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
 .champ{background:var(--accent);color:#fff;border-radius:16px;padding:16px;text-align:center;font-size:17px;font-weight:700}
 .pilot-note{margin-top:14px;font-size:12px;color:var(--muted);text-align:center}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 16px 30px}
+.brand .help.more{margin-left:12px}
+.brand span,.brand .help{white-space:nowrap}
+@media (max-width:340px){.brand span{display:none}}
 .brand .help{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none}
 .about{max-width:560px;margin:14px auto 0;text-align:left;font-size:13px;line-height:1.5}
 .about summary{cursor:pointer;text-align:center;font-weight:600;color:var(--ink)}
 .about p{margin:8px 0}
+/* Desktop: fill the width with a card grid; the photo height follows the window height
+   so a whole card (photo + text + buttons) fits on screen under the sticky header. */
+@media (min-width:900px){
+  header,.chips{padding-left:max(24px,calc((100% - 1680px)/2));padding-right:max(24px,calc((100% - 1680px)/2))}
+  .search,.tabs{max-width:560px}
+  main{max-width:1728px;padding:12px 24px 40px}
+  main.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;align-items:start}
+  main.grid>.count,main.grid>.section,main.grid>.empty{grid-column:1/-1;margin-bottom:0}
+  main.grid>.offer,main.grid>.place{margin-bottom:0}
+  main.grid .pic{aspect-ratio:auto;height:clamp(200px,calc(100vh - 500px),360px)}
+  main:not(.grid){max-width:720px}
+}
 </style>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nbor.by/">
@@ -120,7 +135,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 16px 30p
 </head>
 <body>
 <header>
-  <div class="brand"><b>Рядом</b><span>Новая Боровая</span><a class="help" href="https://t.me/nbor_help_bot" target="_blank" rel="noopener">Написать нам</a></div>
+  <div class="brand"><b>Рядом</b><span>Новая Боровая</span><a class="help" href="https://t.me/nbor_by" target="_blank" rel="noopener">Канал</a><a class="help more" href="https://t.me/nbor_help_bot" target="_blank" rel="noopener">Написать</a></div>
   <input class="search" id="q" type="search" placeholder="Кофе, маникюр, бассейн…">
   <div class="tabs">
     <button class="tab on" data-tab="offers">Акции</button>
@@ -135,6 +150,8 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 16px 30p
     <summary>О сайте и данных</summary>
     <p>«Рядом» — бесплатный справочник акций и мест Новой Боровой. Акции мы берём с открытых страниц
       заведений в Instagram и у каждой даём ссылку на исходный пост.</p>
+    <p>Новые акции и места — в Telegram-канале
+      <a href="https://t.me/nbor_by" target="_blank" rel="noopener">@nbor_by</a>.</p>
     <p>Хотите поправить карточку, добавить своё заведение или убрать его — напишите в Telegram-бот
       <a href="https://t.me/nbor_help_bot" target="_blank" rel="noopener">@nbor_help_bot</a>.</p>
     <p><b>Ваши данные.</b> Сайт работает без регистрации, не ставит cookie и счётчики и ничего о вас
@@ -439,7 +456,9 @@ function render() {
   document.getElementById("chips").innerHTML = Object.entries(CATS).map(([k, [t]]) =>
     `<button class="chip${state.cat === k ? " on" : ""}" data-cat="${k}">${t}</button>`).join("");
   const views = {offers: offersView, places: placesView, battle: battleView};
-  document.getElementById("list").innerHTML = views[state.tab]();
+  const list = document.getElementById("list");
+  list.innerHTML = views[state.tab]();
+  list.className = state.tab === "battle" ? "" : "grid";
   document.getElementById("chips").style.display = state.tab === "battle" ? "none" : "";
   document.getElementById("q").style.display = state.tab === "battle" ? "none" : "";
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
