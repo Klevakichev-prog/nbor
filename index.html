@@ -140,6 +140,15 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 16px 30p
 .about{max-width:560px;margin:14px auto 0;text-align:left;font-size:13px;line-height:1.5}
 .about summary{cursor:pointer;text-align:center;font-weight:600;color:var(--ink)}
 .about p{margin:8px 0}
+/* Phone: a whole card fits on the screen. The sticky header slides away while scrolling
+   down and comes back on scrolling up; the photo takes what is left after the fixed-height
+   text blocks (~370px), so card = screen height. svh: the height with browser bars shown. */
+header{transition:transform .25s}
+@media (max-width:899px){
+  header.hide{transform:translateY(-100%)}
+  .offer .pic{aspect-ratio:auto;height:clamp(150px,calc(100vh - 392px),460px);
+    height:clamp(150px,calc(100svh - 392px),460px)}
+}
 /* Desktop: fill the width with a card grid; the photo height follows the window height
    so a whole card (photo + text + buttons) fits on screen under the sticky header. */
 @media (min-width:900px){
@@ -562,13 +571,23 @@ document.getElementById("foot").textContent =
   `Акции собраны из открытых страниц заведений, обновлено ${fmt(DATA.today)}. Условия уточняйте у заведения.`;
 Votes.load();
 render();
+// Phone: hide the header while scrolling down, show it on scrolling up (see header.hide).
+const PHONE = matchMedia("(max-width:899px)");
+const headerEl = document.querySelector("header");
+let lastY = window.scrollY;
+window.addEventListener("scroll", () => {
+  const y = window.scrollY, h = headerEl.offsetHeight;
+  if (PHONE.matches && y > h && y > lastY + 4 && document.activeElement.id !== "q") headerEl.classList.add("hide");
+  else if (y < lastY - 4 || y <= h) headerEl.classList.remove("hide");
+  lastY = y;
+}, {passive: true});
 // #a-<id> from a share button: scroll to that offer and flash it.
 if (location.hash.startsWith("#a-")) {
   const id = decodeURIComponent(location.hash.slice(3));
   const card = [...document.querySelectorAll("[data-oid]")].find(el => el.dataset.oid === id);
   if (card) {
-    // Card top just under the sticky header (a phone card is taller than the screen).
-    const head = document.querySelector("header").getBoundingClientRect().height;
+    // Card top just under the sticky header; on a phone the header slides away (scrolling down).
+    const head = PHONE.matches ? 0 : document.querySelector("header").getBoundingClientRect().height;
     window.scrollTo(0, card.getBoundingClientRect().top + window.scrollY - head - 8);
     card.classList.add("shared");
     setTimeout(() => card.classList.remove("shared"), 2500);
