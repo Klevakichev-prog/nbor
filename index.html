@@ -381,6 +381,8 @@ const listOrder = (a, b) => isFresh(b) - isFresh(a)
   || (isFresh(a) ? b.posted.localeCompare(a.posted) : shuffleKey[a.id] - shuffleKey[b.id]);
 
 // Share an offer: a link to the site that opens on this card (#a-<id>).
+// The link carries ?s=<network> so a visit from a share differs from a channel
+// post (?c=tg) in the analytics.
 // Icons: Simple Icons (CC0), https://simpleicons.org
 const SITE_URL = "https://nbor.by/";
 const SHARE = [
@@ -393,9 +395,9 @@ const SHARE = [
 ];
 function shareLinks(o, p) {
   const t = encodeURIComponent(`${p.name}: ${o.title}`);
-  const u = encodeURIComponent(`${SITE_URL}#a-${encodeURIComponent(o.id)}`);
+  const u = name => encodeURIComponent(`${SITE_URL}?s=${name.toLowerCase()}#a-${encodeURIComponent(o.id)}`);
   return `<span class="share">` + SHARE.map(([name, color, href, d]) =>
-    `<a href="${href(t, u)}" target="_blank" rel="noopener" title="Поделиться в ${name}" aria-label="Поделиться в ${name}"
+    `<a href="${href(t, u(name))}" target="_blank" rel="noopener" title="Поделиться в ${name}" aria-label="Поделиться в ${name}"
       style="background:${color}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></a>`).join("") + `</span>`;
 }
 
@@ -804,7 +806,9 @@ window.addEventListener("resize", () => {
 });
 // Fonts arrive after the first paint and can change the text height.
 if (document.fonts) document.fonts.ready.then(fitCards);
-// #a-<id> from a share button: scroll to that offer and flash it.
+// #a-<id> from a share button or a channel post: scroll to that offer and flash it.
+// ?s=<network> marks a share, ?c=tg a channel post; links without a mark (old channel
+// posts, copied addresses) count as card-link.
 if (location.hash.startsWith("#a-")) {
   const id = decodeURIComponent(location.hash.slice(3));
   const card = [...document.querySelectorAll("[data-oid]")].find(el => el.dataset.oid === id);
@@ -813,7 +817,10 @@ if (location.hash.startsWith("#a-")) {
     const head = TOUCH.matches ? 0 : headerH();
     window.scrollTo(0, card.getBoundingClientRect().top + window.scrollY - head - 8);
     card.classList.add("shared");
-    track("shared-link", {place: byId[card.dataset.pid].name});
+    const qs = new URLSearchParams(location.search), place = byId[card.dataset.pid].name;
+    if (qs.get("s")) track("shared-link", {place, via: qs.get("s")});
+    else if (qs.get("c")) track("channel-link", {place, via: qs.get("c")});
+    else track("card-link", {place});
     setTimeout(() => card.classList.remove("shared"), 2500);
   }
 }
