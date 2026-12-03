@@ -241,8 +241,9 @@ header{transition:transform .25s}
       <a href="https://t.me/nbor_by" target="_blank" rel="noopener">@nbor_by</a>.</p>
     <p>Хотите поправить карточку, добавить своё заведение или убрать его — напишите в Telegram-бот
       <a href="https://t.me/nbor_help_bot" target="_blank" rel="noopener">@nbor_help_bot</a>.</p>
-    <p><b>Ваши данные.</b> Сайт работает без регистрации, не ставит cookie и счётчики и ничего о вас
-      не собирает. Он размещён на GitHub Pages (GitHub, Inc., США): как любой хостинг, GitHub записывает
+    <p><b>Ваши данные.</b> Сайт работает без регистрации и не ставит cookie. Посещения считает
+      Cloudflare Web Analytics (Cloudflare, Inc., США): он тоже без cookie и не следит за вами на других
+      сайтах — мы видим только общие цифры: сколько открыли страницу, откуда пришли, страну и тип устройства. Он размещён на GitHub Pages (GitHub, Inc., США): как любой хостинг, GitHub записывает
       в технические журналы IP-адрес и данные браузера, подробнее — в
       <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">политике GitHub</a>.
       Сообщения в бот передаются через Telegram и сервис Livegram; мы используем их только чтобы ответить.
@@ -771,5 +772,6 @@ if (location.hash.startsWith("#a-")) {
   }
 }
 </script>
+<script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "59eaf53c84e242a18d2ad8ae0d24c26e"}'></script>
 </body>
 </html>
