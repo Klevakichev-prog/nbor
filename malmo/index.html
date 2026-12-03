@@ -61,6 +61,7 @@ main{padding:0 16px 32px;max-width:720px;margin:0 auto}
   <button class="chip" data-r="500">500 м</button>
   <button class="chip on" data-r="1000">1 км</button>
   <button class="chip" data-r="2000">2 км</button>
+  <button class="chip" data-r="6000">6 км</button>
   <span class="count" id="count"></span>
 </div>
 <div class="bar cats" id="cats"></div>
@@ -159,7 +160,11 @@ function chips(selector, pick) {
     pick(b); render();
   });
 }
-chips(".chip[data-r]", b => { radius = +b.dataset.r; });
+chips(".chip[data-r]", b => {
+  radius = +b.dataset.r;
+  // A 6 km circle does not fit the default zoom on a phone: show it whole.
+  map.fitBounds(L.latLng(center).toBounds(radius * 2), {padding: [12, 12]});
+});
 chips(".chip[data-c]", b => { cat = b.dataset.c; });
 document.getElementById("note").textContent = D.note;
 render();
