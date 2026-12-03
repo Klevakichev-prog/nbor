@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Рядом — пилот: Мальмё</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+:root{
+  --bg:#f6f3ee; --card:#fff; --ink:#1f1d1a; --muted:#6f6a62; --line:#e7e1d8;
+  --accent:#e0562b; --accent-soft:#fde9e1;
+  --food:#e0562b; --beauty:#c2417a; --sport:#2f7d9e; --health:#2f7d4f;
+  --shops:#7a5bc2; --services:#5f6b7a; --culture:#b07a1a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:inherit}
+header{padding:14px 16px 8px}
+.brand{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.brand b{font-size:22px;letter-spacing:-.3px}
+.brand span{color:var(--muted);font-size:14px}
+#map{height:52vh;min-height:300px;border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:6px;padding:10px 16px;flex-wrap:wrap}
+.bar .hint{flex:1 1 100%;color:var(--muted);font-size:14px}
+.chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;font:inherit;font-size:14px;cursor:pointer}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.count{margin-left:auto;color:var(--muted);font-size:14px}
+main{padding:0 16px 32px;max-width:720px;margin:0 auto}
+.card{display:grid;grid-template-columns:96px 1fr;gap:12px;background:var(--card);
+  border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:10px}
+.card img{width:96px;height:96px;object-fit:cover;border-radius:10px;background:var(--line)}
+.meta{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.place{font-weight:600;color:var(--ink)}
+.title{font-weight:600;margin:3px 0 2px}
+.details{font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.links{display:flex;gap:12px;margin-top:6px;font-size:14px}
+.links a{color:var(--accent);text-decoration:none;font-weight:600}
+.tag{background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:0 6px;
+  font-size:12px;font-weight:600}
+.empty{color:var(--muted);padding:14px 2px 2px;font-size:14px}
+.note{color:var(--muted);font-size:13px;margin-top:24px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Рядом</b><span>пилот · Мальмё · акции заведений из Instagram</span></div>
+</header>
+<div id="map"></div>
+<div class="bar">
+  <div class="hint">Ткните в любое место на карте — покажем акции вокруг.</div>
+  <button class="chip" data-r="500">500 м</button>
+  <button class="chip on" data-r="1000">1 км</button>
+  <button class="chip" data-r="2000">2 км</button>
+  <span class="count" id="count"></span>
+</div>
+<main>
+  <div id="list"></div>
+  <p class="note" id="note"></p>
+</main>
+<script src="leaflet.js"></script>
+<script>
+const D = {"center": [55.5542715, 12.9191605], "places": [{"id": "n3777446770", "name": "Vessel", "category": "food", "lat": 55.582193, "lon": 12.921107}, {"id": "n4158085832", "name": "Selfmade", "category": "shops", "lat": 55.552106, "lon": 12.993927}, {"id": "n4418105291", "name": "Glutenfritt i Malmö", "category": "food", "lat": 55.584043, "lon": 12.941658}, {"id": "n4804318251", "name": "Capio Vårdcentral Bunkeflo-Hyllie", "category": "health", "lat": 55.557343, "lon": 12.93636}, {"id": "n5101203883", "name": "Gransegel", "category": "services", "lat": 55.585205, "lon": 12.919737}, {"id": "n6326734850", "name": "BabySam", "category": "shops", "lat": 55.55042, "lon": 12.985547}, {"id": "n7760658461", "name": "Öresunds Dansförening", "category": "sport", "lat": 55.589435, "lon": 12.937605}, {"id": "n7760658468", "name": "Awake Boards", "category": "shops", "lat": 55.590034, "lon": 12.937053}, {"id": "n8536639082", "name": "Mastio", "category": "food", "lat": 55.586574, "lon": 12.927039}, {"id": "n8727674519", "name": "Sankt Jakobs Stenugnsbageri", "category": "food", "lat": 55.591034, "lon": 12.929331}, {"id": "n9431278828", "name": "Geijersgatan 53 Café", "category": "food", "lat": 55.585333, "lon": 12.955481}, {"id": "n9458259466", "name": "La Caravelle", "category": "food", "lat": 55.584246, "lon": 12.932122}, {"id": "n9458259473", "name": "Konst & Hantverk på Limhamn", "category": "shops", "lat": 55.584199, "lon": 12.932113}, {"id": "n9458259474", "name": "Criollo Chocolaterie", "category": "food", "lat": 55.58415, "lon": 12.932115}, {"id": "n9576546405", "name": "Tehuset Shiva", "category": "food", "lat": 55.583281, "lon": 12.932081}, {"id": "n9576546406", "name": "Limhamns Smörgåsbutik och Catering", "category": "food", "lat": 55.583415, "lon": 12.932082}, {"id": "n9576567317", "name": "Limhamns glassmejeri", "category": "food", "lat": 55.586679, "lon": 12.926746}, {"id": "n9576567318", "name": "Ateljén Limhamn", "category": "food", "lat": 55.585294, "lon": 12.9354}, {"id": "n9623405117", "name": "Blomster & Form", "category": "shops", "lat": 55.585112, "lon": 12.954659}, {"id": "n9750172030", "name": "Carlakliniken", "category": "health", "lat": 55.585533, "lon": 12.97169}, {"id": "n9853920062", "name": "Trademax", "category": "shops", "lat": 55.551258, "lon": 12.994163}, {"id": "n9853920063", "name": "Bygghemma", "category": "shops", "lat": 55.551256, "lon": 12.994099}, {"id": "n10137504895", "name": "Fröken Nylund", "category": "shops", "lat": 55.580946, "lon": 12.938487}, {"id": "n10137504897", "name": "Danefors Köksstudio", "category": "shops", "lat": 55.581087, "lon": 12.93928}, {"id": "n10137504911", "name": "Linnégatan72", "category": "beauty", "lat": 55.580759, "lon": 12.9417}, {"id": "n10753036589", "name": "Pelles Butik", "category": "shops", "lat": 55.582026, "lon": 12.931569}, {"id": "n10754116839", "name": "Wågat & Schöönt", "category": "shops", "lat": 55.582104, "lon": 12.930889}, {"id": "n10754116841", "name": "Lilla Garderoben", "category": "shops", "lat": 55.582131, "lon": 12.930636}, {"id": "n10754116850", "name": "Kaka på kaka", "category": "food", "lat": 55.582799, "lon": 12.930374}, {"id": "n10754116851", "name": "Skorosen", "category": "shops", "lat": 55.582573, "lon": 12.93171}, {"id": "n10754116852", "name": "Limhamns Kläder", "category": "shops", "lat": 55.582638, "lon": 12.931707}, {"id": "n10754116876", "name": "Rekas Burgers", "category": "food", "lat": 55.567586, "lon": 13.009831}, {"id": "n10794121350", "name": "Fusion Sushi", "category": "food", "lat": 55.587802, "lon": 12.924819}, {"id": "n10842143993", "name": "Colorama Limhamn", "category": "shops", "lat": 55.580908, "lon": 12.944436}, {"id": "n10972598717", "name": "Limhamns Kött & Vilt", "category": "shops", "lat": 55.584938, "lon": 12.924985}, {"id": "n10972606031", "name": "Limhamns Kött & Vilt", "category": "food", "lat": 55.584975, "lon": 12.924938}, {"id": "n11204920520", "name": "Evidensia", "category": "health", "lat": 55.573966, "lon": 12.930621}, {"id": "n11253294863", "name": "Folktandvården Skåne", "category": "health", "lat": 55.551249, "lon": 12.918478}, {"id": "n11341492271", "name": "Geijersgatan 53 Butik", "category": "shops", "lat": 55.585352, "lon": 12.95542}, {"id": "n11959669769", "name": "Cebex Keramikexperterna AB", "category": "services", "lat": 55.549099, "lon": 12.975991}, {"id": "n12582739924", "name": "Aleris", "category": "health", "lat": 55.56396, "lon": 12.975986}, {"id": "n12607252513", "name": "Tandvårdsgruppen S:t Göran", "category": "health", "lat": 55.5876, "lon": 12.958692}, {"id": "n12716786475", "name": "Percy Pastries", "category": "food", "lat": 55.588661, "lon": 12.927105}, {"id": "n13056665900", "name": "Lilla Sjötorp", "category": "food", "lat": 55.509854, "lon": 12.938449}, {"id": "n13228003734", "name": "Headon Limhamn", "category": "beauty", "lat": 55.587711, "lon": 12.924942}, {"id": "n13228003744", "name": "Peacock India in Every Bite", "category": "food", "lat": 55.58235, "lon": 12.931708}, {"id": "n13534438975", "name": "MFF Shopen", "category": "shops", "lat": 55.584444, "lon": 12.988496}, {"id": "n13666459606", "name": "Total wellness", "category": "sport", "lat": 55.564691, "lon": 12.975103}, {"id": "n13666459609", "name": "SATS Hyllie", "category": "sport", "lat": 55.566484, "lon": 12.975208}, {"id": "n13666462908", "name": "Malmö Indoor Golf", "category": "sport", "lat": 55.56685, "lon": 12.975247}, {"id": "n13666982301", "name": "SATS Hyllie Corner", "category": "sport", "lat": 55.561287, "lon": 12.975307}, {"id": "n13666989601", "name": "Skånes Trafikskola AB", "category": "services", "lat": 55.561132, "lon": 12.978873}, {"id": "n13666992301", "name": "Fitness24Seven", "category": "sport", "lat": 55.56019, "lon": 12.979572}, {"id": "n13667033602", "name": "Fitness24Seven", "category": "sport", "lat": 55.568189, "lon": 12.97621}, {"id": "n13844053001", "name": "Topknot", "category": "beauty", "lat": 55.584261, "lon": 12.931753}, {"id": "n13844075814", "name": "Eriks", "category": "shops", "lat": 55.581987, "lon": 12.932121}, {"id": "n13844097736", "name": "Veterinärhuset Öresund", "category": "health", "lat": 55.581262, "lon": 12.931644}, {"id": "n13845027145", "name": "The Pilates Room", "category": "sport", "lat": 55.582529, "lon": 12.932088}, {"id": "n13904748721", "name": "Suela", "category": "beauty", "lat": 55.583003, "lon": 12.93174}, {"id": "n13914077762", "name": "Interiör & återbruk på Limhamn", "category": "shops", "lat": 55.584639, "lon": 12.931771}, {"id": "n13925537695", "name": "Finess Formula", "category": "sport", "lat": 55.5622, "lon": 12.989974}, {"id": "n13977195675", "name": "Solidar", "category": "food", "lat": 55.584452, "lon": 12.954644}, {"id": "n14002102901", "name": "SONA Connect", "category": "health", "lat": 55.531675, "lon": 12.995722}, {"id": "n14038757701", "name": "Djurkirurgen Limhamn", "category": "health", "lat": 55.57376, "lon": 12.932873}, {"id": "w30651501", "name": "Malmö Arena", "category": "sport", "lat": 55.564698, "lon": 12.976333}, {"id": "w39609087", "name": "Fair Play Stadion", "category": "sport", "lat": 55.589397, "lon": 12.960659}, {"id": "w211920834", "name": "Trädgårdspaletten", "category": "shops", "lat": 55.566082, "lon": 12.998329}, {"id": "w684433881", "name": "ChopChop Asian Express", "category": "food", "lat": 55.553815, "lon": 12.994093}], "offers": [{"place": "w684433881", "kind": "event", "title": "Kom och ät med oss innan vi öppnar!", "details": "Vi bjuder in lokala kreatörer till en förhandsmiddag på ChopChop Kållered. Kom förbi, smaka på våra favoriter och kika in i restaurangen före premiären. Vill du vara med? Skicka ett DM senast den 10 december, så…", "post": "https://www.instagram.com/p/DgfUfHfA95I/", "date": "2026-12-03", "valid_until": "2026-12-10", "img": "img/ef9ffa2d28a57928.jpg"}, {"place": "n9576567317", "kind": "new", "title": "Vi har öppnat upp för veckan och nu finns även våra ljuvliga julsmaker - saffransglass…", "details": "Perfekt till adventsmyset eller som en härlig dessert i juletid. Vi har öppet torsdag-söndag kl. 11.00 - 17.30 Våffelservering har vi mellan 11.00 - 17.00 Varmt välkomna till Limhamns Glassmejeri", "post": "https://www.instagram.com/p/Dge8it5RPmd/", "date": "2026-12-03", "valid_until": null, "img": "img/a4959d907f7550df.jpg"}, {"place": "n10972598717", "kind": "new", "title": "Nyhet i ostdisken comté aop arnaud 18 mån", "details": "Görs på opastöriserad komjölk Doft av hasselnötter, mandlar och smält smör. Smaken är lätt fruktig, lite pepprig med en aning söt avslutning", "post": "https://www.instagram.com/p/DgfcASmt5AM/", "date": "2026-12-03", "valid_until": null, "img": "img/8a78bd4d36c4eb21.jpg"}, {"place": "n10754116839", "kind": "new", "title": "Nyheter", "details": "", "post": "https://www.instagram.com/p/Dgedm0xO-Il/", "date": "2026-12-03", "valid_until": null, "img": "img/a0e588118c1112ac.jpg"}, {"place": "n13228003734", "kind": "event", "title": "17 bjuder vi in till invigningsfest.", "details": "Kom förbi, spana in salongen, mingla och fira med oss. Vi ses på Möllan", "post": "https://www.instagram.com/p/DgcXuwZCBO1/", "date": "2026-12-02", "valid_until": "2026-12-11", "img": "img/2c5655adb507410c.jpg"}, {"place": "n6326734850", "kind": "sale", "title": "KAOS GIVEAWAY Små øjeblikke og store minder omkring spisebordet", "details": "Vi forkæler én heldig vinder med den smukke KAOS KLAPP højstol i farven Mocca Brown. Værdi: 1.699,- For at deltage skal du: Like opslaget Følge _____kaos_____ og babysamdk Fortælle os i kommentarfeltet: Hvad er jeres…", "post": "https://www.instagram.com/p/DgZvcF-IN5T/", "date": "2026-12-01", "valid_until": null, "img": "img/62de1e64cded9687.jpg"}, {"place": "n9853920063", "kind": "sale", "title": "Vi räknar ner till jul med nya deals varje dag, och bakom fredagsluckorna gömmer sig…", "details": "⁠ ① Bakom första luckan hittar du Housegard Origo brandvarnare, så du kan decembermysa tryggt hela julen!⁠ ⁠ Se hela vår julkalender och upptäck vad som gömmer sig bakom luckorna på bygghemma.se! Länk i bio", "post": "https://www.instagram.com/p/DgaQsTyIPdN/", "date": "2026-12-01", "valid_until": null, "img": "img/b698f48e5ed06111.jpg"}, {"place": "n13666992301", "kind": "sale", "title": "Delta på 5 gruppträningspass i december och du är automatiskt med och tävlar om ett års…", "details": "För varje gruppträningspass du genomför samlar du en digital stämpel i appen", "post": "https://www.instagram.com/p/DgaYfjPoB9l/", "date": "2026-12-01", "valid_until": null, "img": "img/61a0f448a21d168c.jpg"}, {"place": "n10794121350", "kind": "sale", "title": "As a special offer for students at the university, we deliver tasty fusion sushi…", "details": "", "post": "https://www.instagram.com/p/Dgas5nkNVMY/", "date": "2026-12-01", "valid_until": null, "img": "img/0e99c2ab8aaa3247.jpg"}, {"place": "w39609087", "kind": "sale", "title": "I år bjuder vi på ett fantastiskt erbjudande varje dag fram till julafton.", "details": "Erbjudandena gäller endast det aktuella datumet och i mån av lager. Varmt välkomna till Fair Play Store", "post": "https://www.instagram.com/p/DgXKr02t-p3/", "date": "2026-11-30", "valid_until": null, "img": "img/3bebf4fbe3aa3949.jpg"}, {"place": "n10794121350", "kind": "sale", "title": "SPECIALERBJUDANDE! Missa inte chansen att uppleva nåt utöver den vanliga.", "details": "Klicka på länken i bio och beställ nu. Välkomna", "post": "https://www.instagram.com/p/DgYGRCYRb6E/", "date": "2026-11-30", "valid_until": null, "img": "img/744b729ea1a258ae.jpg"}, {"place": "n9576546406", "kind": "event", "title": "Varmt välkomna in till oss på Järnvägsgatan 30, Limhamn.", "details": "(För jul catering lämnas beställningar ut ändra fram till den 23 december) Läs mer: https://limhamns-catering.se/jul-catering/ TEL: 040-16 27 29 Mail: infolimhamns-catering.se", "post": "https://www.instagram.com/p/DgW0XIzjIKo/", "date": "2026-11-30", "valid_until": "2026-12-23", "img": "img/aab99afcd8b07e72.jpg"}, {"place": "n9853920063", "kind": "new", "title": "Och vi måste bara lyfta årets heta nyhet från Gnosjö Konstsmide – en tidlös, klassisk…", "details": "⁠ ⁠ Den finns i två olika storlekar och tre superfina färger för att passa just ditt hem.⁠ ⁠ Vilken färg är din favorit? Kommentera nedan! ⁠ ⁠ Länk i bio för att komma till produkten", "post": "https://www.instagram.com/p/DgUWelXlcbj/", "date": "2026-11-29", "valid_until": null, "img": "img/0d59aef953c2d0dd.jpg"}, {"place": "n13666992301", "kind": "sale", "title": "Såhär enkelt är du med och tävlar:", "details": "Följ oss och lopning_och_livet Gilla inlägget Tagga en vän — Tävlingen avslutas 7/12 och vinnaren kontaktas kort därefter. Du får kommentera hur många gånger du vill - en kommentar är en lott i tävlingen. Du måste ha…", "post": "https://www.instagram.com/p/DgUWdBohuSJ/", "date": "2026-11-29", "valid_until": null, "img": "img/583d03c69fd2c94e.jpg"}, {"place": "n10754116852", "kind": "sale", "title": "20% på ALLT i butiken. Vi bjuder på Glögg & pepparkakor.", "details": "Varmt välkommen", "post": "https://www.instagram.com/p/DgUS7RPs5Se/", "date": "2026-11-29", "valid_until": null, "img": "img/c3e5f55c017631f3.jpg"}, {"place": "n10754116839", "kind": "sale", "title": "Vår mysiga butik har öppet kl 12-17 och vi erbjuder 20 % på alla stickade tröjor idag!", "details": "Välkomna", "post": "https://www.instagram.com/p/DgUST8UMtaH/", "date": "2026-11-29", "valid_until": null, "img": "img/0330277638b7abbe.jpg"}, {"place": "n10754116841", "kind": "sale", "title": "Fina erbjudanden och öppet lördag 10-15 och söndag 12-17.", "details": "Välkomna", "post": "https://www.instagram.com/p/DgRiPFelG_6/", "date": "2026-11-28", "valid_until": null, "img": "img/e245e0ef5a8a53dd.jpg"}, {"place": "n8536639082", "kind": "event", "title": "Begränsat antal platser - boka nu på eventmastio.se!", "details": "Sandra och gänget lär er alla moment i att göra en magisk pizza på vårt sätt, från degen och vad det är för skillnad på mjöl och mjöl till hur man tämjer elden och hur man gräddar en grym pizza. Alla har ju inte eld i…", "post": "https://www.instagram.com/p/DgSa0ztzO-w/", "date": "2026-11-28", "valid_until": "2027-02-02", "img": "img/e87207df43a484fb.jpg"}, {"place": "n4158085832", "kind": "sale", "title": "There’s still 20% off all fabrics* at Selfmade - but only in stores!", "details": "*The online offer has ended, but you can still catch the discount in our stores All stores are open today, and tomorrow our Danish and Swedish stores will be open too - so there’s still time if you need something for…", "post": "https://www.instagram.com/p/DgR6dW0iIPy/", "date": "2026-11-28", "valid_until": null, "img": "img/bafad5138489906f.jpg"}, {"place": "n13666462908", "kind": "sale", "title": "Säsongens bästa deal. Spara pengar efter ditt första besök.", "details": "indoorgolfgroup.se/black-week", "post": "https://www.instagram.com/p/DgPaoNhChDV/", "date": "2026-11-27", "valid_until": null, "img": "img/f149191d6debed8f.jpg"}, {"place": "n10754116841", "kind": "new", "title": "Fina nyheter för våra festligheter i december!", "details": "Välkomna in", "post": "https://www.instagram.com/p/DgO7uIajl6n/", "date": "2026-11-27", "valid_until": null, "img": "img/b33a331c0e596e8c.jpg"}, {"place": "n13534438975", "kind": "sale", "title": "30% rabatt på bortatröjan!", "details": "Se fler erbjudanden på mffshopen.se", "post": "https://www.instagram.com/p/DgPwp4wIbRz/", "date": "2026-11-27", "valid_until": null, "img": "img/af7d1de80d9a0d25.jpg"}, {"place": "n3777446770", "kind": "new", "title": "NBH teamet + 7 ungdomar + 4 volontärer fick ta del av Malmös bästa julbord!", "details": "Nu är julen igång på riktigt! Extra stort tack till vår volontär Viktoria som gjorde detta möjligt, tack för ditt varma och goda hjärta för NBH Malmö", "post": "https://www.instagram.com/p/DgPtdrSo1nI/", "date": "2026-11-27", "valid_until": null, "img": "img/900eaa542923b7db.jpg"}, {"place": "n10137504911", "kind": "sale", "title": "Just nu har vi extra bra erbjudanden.", "details": "Björk julkampanj 499kr Innehåller 3st full-size produkter. Finns i Höjd , Fukt, short- Hair", "post": "https://www.instagram.com/p/DgJ4l0GNT0f/", "date": "2026-11-25", "valid_until": null, "img": "img/8b55247089cd731f.jpg"}, {"place": "n13977195675", "kind": "new", "title": "Nyheter från vårt kära Mellby Klockargård", "details": "med fantastisk handgjord keramik och i caféet står Elin just nu och bakar kakor och kokar kola som kommer finnas till försäljning. Välkomna geijersgatan53_butik geijersgatan53_cafe apartamentomagazine mellby_klockargard", "post": "https://www.instagram.com/p/DgKYiuJDZmH/", "date": "2026-11-25", "valid_until": null, "img": "img/653557f97ba419b7.jpg"}, {"place": "n10842143993", "kind": "sale", "title": "Tävla och vinn! Vi lottar ut tre presentkort på 500kr styck.", "details": "Så deltar du i tävlingen: 1. Följ coloramasverige 2. Dela inlägget i din story och tagga coloramasverige 3. Tagga två vänner i kommentarerna som hade gjort tapetsering eller målning lika roligt som att se slutresultatet…", "post": "https://www.instagram.com/p/DgIZ6KEoU5F/", "date": "2026-11-24", "valid_until": null, "img": "img/ec555c1c35e17ef1.jpg"}, {"place": "n11204920520", "kind": "sale", "title": "18 december 2026 erbjuder vi 20% på kastration av för övrigt friska hundar och katter.", "details": "Läs mer och se villkor på evidensia.se", "post": "https://www.instagram.com/p/DgIiEJXiDK3/", "date": "2026-11-24", "valid_until": "2026-12-18", "img": "img/ba48d0f1b3e8d7fa.jpg"}, {"place": "n13228003734", "kind": "sale", "title": "Fredagen den 11 december bjuder vi in till invigningsfest med mat från Anemon, musik…", "details": "Dörrarna öppnar kl. 17.00, hoppas vi ses där! Under den här veckan hittar ni Möllans frisörer på våra andra salonger medan vi färdigställer den nya lokalen. Men snart är vi på plats igen! Vi ses på Möllevångstorget 7", "post": "https://www.instagram.com/p/DgHjHa2iFsj/", "date": "2026-11-24", "valid_until": null, "img": "img/fd03d53f924ca43f.jpg"}, {"place": "n9458259466", "kind": "new", "title": "Glöm det traditionella julbordet för en stund och upptäck en julmiddag fylld av spanska…", "details": "SKAPA ER EGEN JULMIDDAG! På La Caravelle kan ni tillsammans med oss skräddarsy er egen julmeny. Vill ni ha: Klassiska spanska tapas? Tapas med en julig twist? Ni bestämmer tillsammans med oss! -Menyn anpassas efter era…", "post": "https://www.instagram.com/p/DgH0cmzN15a/", "date": "2026-11-24", "valid_until": null, "img": "img/c1468c902bba2131.jpg"}, {"place": "n10972598717", "kind": "event", "title": "Den 15 december öppnar vi upp restaurangen för andra kväll med julen i fokus.", "details": "Vi dukar upp för en stämningsfull kväll där julens goda smaker serveras direkt till bordet – en härlig middag med kalla favoriter, varma klassiker och självklart risgrynsgröt. Njut av god mat, julmusik och en riktigt…", "post": "https://www.instagram.com/p/DgHpOYTtH0K/", "date": "2026-11-24", "valid_until": "2026-12-15", "img": "img/1e9d66811cf6c4ef.jpg"}, {"place": "n8536639082", "kind": "sale", "title": "Var med och tävla, ät god mat, drick god dryck och vinn härliga priser.", "details": "Bokning sker via bokningslänken i vår profil pizzaavmastio", "post": "https://www.instagram.com/p/DgFpwX-Tu29/", "date": "2026-11-23", "valid_until": null, "img": "img/c6d490b2d985710f.jpg"}, {"place": "n9576546406", "kind": "event", "title": "Vi välkomnar er varmt för en jullunch hos oss på Järnvägsgatan 30 Limhamn.", "details": "Vi erbjuder även hela menyn som catering, oasvett ifall du ska ha en stor julfest, jobblunch eller en mindre tillställning är vi glada att göra den lite extra speciell med vår mat OBS! Beställningsr tas emot från V.48…", "post": "https://www.instagram.com/p/DgCyrjsMDLp/", "date": "2026-11-22", "valid_until": "2026-12-23", "img": "img/fb4948c4fdb4b14d.jpg"}, {"place": "n5101203883", "kind": "new", "title": "Två nyheter från Metstrade", "details": "Furlex 104TD: Ett snyggt och välgjort rullfocksystem för underdäcksmontage, till båtar upp till cirka 30 fot. Lintrumman sitter under däck. Det ger ett friare fördäck, en längre förlikslängd och en lägre halspunkt. Pris…", "post": "https://www.instagram.com/p/DgAnY2Is1B2/", "date": "2026-11-21", "valid_until": null, "img": "img/313f8d5769d213cd.jpg"}, {"place": "n5101203883", "kind": "new", "title": "Nyhet från Facnor på Metstrade: Tackfurl", "details": "Ett rullsystem med integrerat fallås. Fallet låses i toppen, så du behöver ingen toppsvivel. • Ingen risk för fallmedrotation • Inga fall kvar i sittbrunnen under säsongen • Förliket är lätt att justera, så du kan…", "post": "https://www.instagram.com/p/Df9gOBnMi8a/", "date": "2026-11-20", "valid_until": null, "img": "img/dc71fd2328360e9a.jpg"}], "note": "Пилот, собран 03.12.2026: места — OpenStreetMap, Instagram — из OSM и с сайтов заведений, акции — посты за 14 дней, отобраны по словам. Под наблюдением 68 мест, с акциями — 24. Сети не берём."};
+const NEAREST = 5;
+const KIND = {sale: "акция", event: "событие", new: "новинка"};
+const CAT = {food: "Еда", beauty: "Красота", sport: "Спорт", health: "Здоровье",
+  shops: "Магазины", services: "Услуги", culture: "Культура"};
+const color = c => getComputedStyle(document.documentElement)
+  .getPropertyValue("--" + c).trim() || "#5f6b7a";
+const places = Object.fromEntries(D.places.map(p => [p.id, p]));
+let center = D.center, radius = 1000;
+
+const map = L.map("map", {zoomControl: true}).setView(center, 13);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; OpenStreetMap"}).addTo(map);
+// Places watched on Instagram: grey; with an offer: category colour.
+const withOffer = new Set(D.offers.map(o => o.place));
+for (const p of D.places) {
+  const on = withOffer.has(p.id);
+  L.circleMarker([p.lat, p.lon], {radius: on ? 7 : 4, weight: on ? 2 : 1,
+    color: on ? "#fff" : "#9a948b", fillColor: on ? color(p.category) : "#9a948b",
+    fillOpacity: on ? 1 : .5}).addTo(map).bindTooltip(p.name);
+}
+// A drawn pin: L.marker needs image files next to the page.
+const pin = L.circleMarker(center, {radius: 9, weight: 3, color: "#fff",
+  fillColor: "#1f1d1a", fillOpacity: 1}).addTo(map);
+const ring = L.circle(center, {radius, color: "#e0562b", weight: 2,
+  fillOpacity: .06}).addTo(map);
+
+function meters(a, b) {
+  const k = Math.PI / 180, dy = (a[0] - b[0]) * 111200;
+  const dx = (a[1] - b[1]) * 111200 * Math.cos((a[0] + b[0]) / 2 * k);
+  return Math.hypot(dx, dy);
+}
+const fmt = m => m < 1000 ? `${Math.round(m / 10) * 10} м` : `${(m / 1000).toFixed(1)} км`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;",
+  ">": "&gt;", '"': "&quot;"}[c]));
+const date = s => new Date(s + "T12:00").toLocaleDateString("ru-RU",
+  {day: "numeric", month: "long"});
+
+function render() {
+  pin.setLatLng(center);
+  ring.setLatLng(center).setRadius(radius);
+  const all = D.offers.map(o => ({o, p: places[o.place],
+      m: meters(center, [places[o.place].lat, places[o.place].lon])}))
+    .sort((a, b) => a.m - b.m);
+  const inside = all.filter(x => x.m <= radius);
+  // Nothing inside the circle: the nearest offers are still the answer.
+  const near = inside.length ? inside : all.slice(0, NEAREST);
+  const watched = D.places.filter(p => meters(center, [p.lat, p.lon]) <= radius).length;
+  document.getElementById("count").textContent =
+    `в круге: акций ${inside.length}, мест под наблюдением ${watched}`;
+  const head = inside.length ? "" : `<div class="empty">В радиусе ${fmt(radius)} акций нет — ближайшие:</div>`;
+  document.getElementById("list").innerHTML = head + near.map(({o, p, m}) => `
+    <div class="card">
+      ${o.img ? `<img src="${o.img}" alt="" loading="lazy">` : "<div></div>"}
+      <div>
+        <div class="meta"><span class="dot" style="background:${color(p.category)}"></span>
+          <span class="place">${esc(p.name)}</span><span>· ${fmt(m)}</span>
+          <span class="tag">${KIND[o.kind]}</span></div>
+        <div class="title">${esc(o.title)}</div>
+        ${o.details ? `<div class="details">${esc(o.details)}</div>` : ""}
+        <div class="meta">${o.valid_until ? `до ${date(o.valid_until)} · ` : ""}пост от ${date(o.date)}</div>
+        <div class="links"><a href="${o.post}" target="_blank" rel="noopener">Пост в Instagram</a>
+          <a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}"
+             target="_blank" rel="noopener">На карте</a></div>
+      </div>
+    </div>`).join("");
+}
+map.on("click", e => { center = [e.latlng.lat, e.latlng.lng]; render(); });
+document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b));
+  radius = +b.dataset.r; render();
+});
+document.getElementById("note").textContent = D.note;
+render();
+</script>
+</body>
+</html>
