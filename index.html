@@ -241,9 +241,10 @@ header{transition:transform .25s}
       <a href="https://t.me/nbor_by" target="_blank" rel="noopener">@nbor_by</a>.</p>
     <p>Хотите поправить карточку, добавить своё заведение или убрать его — напишите в Telegram-бот
       <a href="https://t.me/nbor_help_bot" target="_blank" rel="noopener">@nbor_help_bot</a>.</p>
-    <p><b>Ваши данные.</b> Сайт работает без регистрации и не ставит cookie. Посещения считает
-      Cloudflare Web Analytics (Cloudflare, Inc., США): он тоже без cookie и не следит за вами на других
-      сайтах — мы видим только общие цифры: сколько открыли страницу, откуда пришли, страну и тип устройства. Он размещён на GitHub Pages (GitHub, Inc., США): как любой хостинг, GitHub записывает
+    <p><b>Ваши данные.</b> Сайт работает без регистрации и не ставит cookie. Посещения и нажатия считают
+      Cloudflare Web Analytics (Cloudflare, Inc., США) и Umami — тоже без cookie и без слежки на других
+      сайтах. Мы видим только общие цифры: сколько открыли страницу, откуда пришли, страну и тип
+      устройства, какие вкладки и места выбирали, на какие кнопки нажимали и что искали в поиске. Он размещён на GitHub Pages (GitHub, Inc., США): как любой хостинг, GitHub записывает
       в технические журналы IP-адрес и данные браузера, подробнее — в
       <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">политике GitHub</a>.
       Сообщения в бот передаются через Telegram и сервис Livegram; мы используем их только чтобы ответить.
@@ -413,7 +414,7 @@ function offerCard(o, mode) {
   const p = byId[o.place], [u, soft] = untilLabel(o), c = CATS[p.category];
   const paid = mode !== "plain" || hlIds.has(o.id);
   const cls = mode === "plain" ? (hlIds.has(o.id) ? " hl" : "") : ` ${mode}`;
-  return `<article class="offer${cls}" data-oid="${esc(o.id)}">
+  return `<article class="offer${cls}" data-oid="${esc(o.id)}" data-pid="${esc(p.id)}">
     ${mode === "day" ? `<div class="ribbon">★ Предложение дня</div>` : ""}
     ${o.image ? pic(o.image, o.thumb) : ""}
     <div class="body">
@@ -486,7 +487,7 @@ function placesView() {
   return `<div class="count">${items.length} ${plural(items.length, "место", "места", "мест")}</div>` +
     cards(items.map(p => {
       const c = CATS[p.category], n = counts[p.id];
-      return `<div class="place"><div class="top"><div>
+      return `<div class="place" data-pid="${esc(p.id)}"><div class="top"><div>
           <div class="who"><span class="dot" style="background:${c[1]}"></span>${c[0]}</div>
           <b>${esc(p.name)}</b></div>
           ${n ? `<button class="badge" data-place="${p.id}">${n} ${plural(n, "акция", "акции", "акций")}</button>` : ""}</div>
@@ -709,6 +710,50 @@ document.addEventListener("click", e => {
   render(); window.scrollTo(0, 0);
 });
 document.getElementById("q").addEventListener("input", e => { state.q = e.target.value.trim(); state.place = ""; render(); });
+// Visit analytics (Umami, no cookies; the script tag is added by the build when configured).
+// Events: what people pick (tabs, categories, a place's offers), what they search, and which
+// outbound buttons they press on which place - the per-place numbers for selling paid spots.
+const track = (name, data) => {
+  if (window.umami) { umami.track(name, data); return; }
+  const q = track.queue || (track.queue = []);
+  if (q.length < 20) q.push([name, data]);
+};
+window.addEventListener("load", () => {
+  if (window.umami) (track.queue || []).splice(0).forEach(([n, d]) => umami.track(n, d));
+});
+const linkKind = a => {
+  const h = a.getAttribute("href") || "";
+  if (a.title.startsWith("Поделиться в ")) return "share-" + a.title.slice(13).toLowerCase();
+  if (h.startsWith("tel:")) return "call";
+  if (a.classList.contains("rating")) return "rating";
+  if (/yandex\.[a-z]+\/maps/.test(h)) return "map";
+  if (/instagram\.com\/(p|reel|tv)\//.test(h)) return "post";
+  if (h.includes("instagram.com")) return "instagram";
+  if (h.includes("t.me/nbor_by")) return "channel";
+  if (h.includes("t.me/nbor_help_bot")) return "help-bot";
+  return "site";
+};
+document.addEventListener("click", e => {
+  const t = e.target.closest("a[href],[data-tab],[data-cat],[data-place]");
+  if (!t) return;
+  if (t.dataset.tab) return track("tab", {tab: t.dataset.tab});
+  if (t.dataset.cat) return track("category", {cat: CATS[t.dataset.cat] ? CATS[t.dataset.cat][0] : t.dataset.cat, tab: state.tab});
+  if (t.dataset.place) return track("place-offers", {place: byId[t.dataset.place].name});
+  const card = t.closest("[data-pid]");
+  const data = {kind: linkKind(t), from: card ? (card.dataset.oid ? "offer" : "place") : "page"};
+  if (card) data.place = byId[card.dataset.pid].name;
+  track("click", data);
+}, true);
+let searchTimer = 0, lastSearch = "";
+document.getElementById("q").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const q = state.q.toLowerCase().slice(0, 60);
+    if (q.length < 2 || q === lastSearch) return;
+    lastSearch = q;
+    track("search", {q, found: document.querySelectorAll("[data-pid]").length});
+  }, 2000);
+});
 document.getElementById("foot").textContent =
   `Акции собраны из открытых страниц заведений, обновлено ${fmt(DATA.today)}. Условия уточняйте у заведения.`;
 Votes.load();
@@ -768,10 +813,12 @@ if (location.hash.startsWith("#a-")) {
     const head = TOUCH.matches ? 0 : headerH();
     window.scrollTo(0, card.getBoundingClientRect().top + window.scrollY - head - 8);
     card.classList.add("shared");
+    track("shared-link", {place: byId[card.dataset.pid].name});
     setTimeout(() => card.classList.remove("shared"), 2500);
   }
 }
 </script>
 <script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "59eaf53c84e242a18d2ad8ae0d24c26e"}'></script>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="04080b8d-6bf2-461b-9be2-55515d2e69b5"></script>
 </body>
 </html>
