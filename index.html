@@ -168,14 +168,20 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 16px 30p
 .about summary{cursor:pointer;text-align:center;font-weight:600;color:var(--ink)}
 .about p{margin:8px 0}
 /* Phone: a whole card fits on the screen. The sticky header slides away while scrolling
-   down and comes back on scrolling up; the photo takes what is left after the fixed-height
-   text blocks (~370px), so card = screen height. svh: the height with browser bars shown. */
+   down and comes back on scrolling up; the photo takes what is left after the text blocks,
+   so card = screen height. fitCards() measures the text part (it grows with the phone's
+   font setting) and sets --pic-h; on short screens it also shrinks the text (--card-zoom)
+   so the photo keeps a usable size. The clamp() is the fallback before the script runs. */
 header{transition:transform .25s}
 @media (max-width:899px){
   header.hide{transform:translateY(-100%)}
   .offer .pic{aspect-ratio:auto;height:clamp(150px,calc(100vh - 392px),460px);
-    height:clamp(150px,calc(100svh - 392px),460px)}
+    height:var(--pic-h,clamp(150px,calc(100svh - 392px),460px))}
+  .offer .body{zoom:var(--card-zoom,1)}
 }
+/* 100svh in px for fitCards(): the screen height with browser bars shown, which does not
+   change while the bars hide and show during scrolling (innerHeight does). */
+#svh{position:fixed;top:0;left:0;width:0;height:100vh;height:100svh;visibility:hidden;pointer-events:none}
 /* Desktop: fill the width with a card grid; the photo height follows the window height
    so a whole card (photo + text + buttons) fits on screen under the sticky header. */
 @media (min-width:900px){
@@ -213,6 +219,7 @@ header{transition:transform .25s}
   </div>
 </header>
 <nav class="chips" id="chips"></nav>
+<div id="svh"></div>
 <main id="list"><p class="loading">Загружаем акции…</p></main>
 <footer><div id="foot"></div>
   <details class="about" id="about">
@@ -669,6 +676,8 @@ function render() {
   document.getElementById("chips").style.display = state.tab === "battle" ? "none" : "";
   document.getElementById("q").style.display = state.tab === "battle" ? "none" : "";
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
+  // First render runs before fitCards() is set up below; later ones fit if no card was there yet.
+  if (window.fitReady && !document.documentElement.style.getPropertyValue("--pic-h")) fitCards();
 }
 
 document.addEventListener("click", e => {
@@ -693,15 +702,47 @@ document.getElementById("foot").textContent =
 Votes.load();
 render();
 // Phone: hide the header while scrolling down, show it on scrolling up (see header.hide).
+// The distance counts from where the direction last changed, not per scroll event: a slow
+// finger scroll on Android moves a few px per event, and a per-event threshold never fired,
+// so the header stayed over the card. Coming back needs a deliberate move up, not a jitter.
 const PHONE = matchMedia("(max-width:899px)");
 const headerEl = document.querySelector("header");
-let lastY = window.scrollY;
+let lastY = window.scrollY, dir = 0, turnY = lastY;
 window.addEventListener("scroll", () => {
-  const y = window.scrollY, h = headerEl.offsetHeight;
-  if (PHONE.matches && y > h && y > lastY + 4 && document.activeElement.id !== "q") headerEl.classList.add("hide");
-  else if (y < lastY - 4 || y <= h) headerEl.classList.remove("hide");
+  const y = window.scrollY, h = headerEl.offsetHeight, d = Math.sign(y - lastY);
+  if (d && d !== dir) { dir = d; turnY = lastY; }
+  if (y <= h) headerEl.classList.remove("hide");
+  else if (PHONE.matches && dir > 0 && y - turnY > 12 && document.activeElement.id !== "q") headerEl.classList.add("hide");
+  else if (dir < 0 && turnY - y > 40) headerEl.classList.remove("hide");
   lastY = y;
 }, {passive: true});
+
+// Phone: size the offer cards so a whole card fits on the screen (see --pic-h, --card-zoom).
+// The text part is measured at full size: its height depends on the phone's font setting.
+// If the photo would come out shorter than PIC_MIN, the text shrinks (down to ZOOM_MIN);
+// in landscape a card cannot fit anyway, so the text stays full size there.
+const PIC_MIN = 200, PIC_FLOOR = 150, PIC_MAX = 460, ZOOM_MIN = 0.82, CARD_GAP = 24;
+function fitCards() {
+  const root = document.documentElement.style;
+  if (!PHONE.matches) { root.removeProperty("--pic-h"); root.removeProperty("--card-zoom"); return; }
+  const body = document.querySelector(".offer .body");
+  if (!body) return;
+  root.setProperty("--card-zoom", "1");
+  const H = document.getElementById("svh").offsetHeight || window.innerHeight;
+  const text = body.getBoundingClientRect().height, room = H - CARD_GAP;
+  const zoom = innerWidth > H ? 1 : Math.max(ZOOM_MIN, Math.min(1, (room - PIC_MIN) / text));
+  root.setProperty("--card-zoom", zoom.toFixed(3));
+  root.setProperty("--pic-h", Math.round(Math.min(PIC_MAX, Math.max(PIC_FLOOR, room - text * zoom))) + "px");
+}
+window.fitReady = true;
+fitCards();
+let fitW = innerWidth, fitH = document.getElementById("svh").offsetHeight;
+window.addEventListener("resize", () => {
+  const h = document.getElementById("svh").offsetHeight;
+  if (innerWidth !== fitW || h !== fitH) { fitW = innerWidth; fitH = h; fitCards(); }
+});
+// Fonts arrive after the first paint and can change the text height.
+if (document.fonts) document.fonts.ready.then(fitCards);
 // #a-<id> from a share button: scroll to that offer and flash it.
 if (location.hash.startsWith("#a-")) {
   const id = decodeURIComponent(location.hash.slice(3));
