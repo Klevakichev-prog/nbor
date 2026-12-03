@@ -66,20 +66,29 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
    a 5-line description, then the deadline and share buttons over the two buttons. Fixed
    heights keep the blocks of neighbouring cards on one line; longer text gets an ellipsis. */
 .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.offer .addr{font-size:15px;line-height:20px;color:var(--muted);margin:1px 0 0 15px}
-.kind{align-self:flex-start;margin-top:8px;font-size:11px;line-height:16px;font-weight:700;letter-spacing:.06em;
+.offer .addr{font-size:15px;line-height:1.34em;color:var(--muted);margin:1px 0 0 15px}
+.kind{align-self:flex-start;margin-top:8px;font-size:11px;line-height:1.45em;font-weight:700;letter-spacing:.06em;
   text-transform:uppercase;padding:2px 8px;border-radius:6px;max-width:100%}
 .kind-sale{color:var(--accent);background:var(--accent-soft)}
 .kind-perm{color:#1f6f8b;background:#e1f0f5}
 .kind-event{color:#6a48b8;background:#eee8f8}
 .kind-new{color:#2f7d4f;background:#e3f2e8}
 .clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.offer h3{margin:8px 0 6px;font-size:17px;line-height:22px;height:66px;-webkit-line-clamp:3;text-align:center}
-.offer p{margin:0;color:#3a3732;font-size:14px;line-height:20px;height:100px;-webkit-line-clamp:5}
-.foot{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:30px auto;gap:8px;margin-top:12px;
+/* Heights are in em, not px: in-app browsers (Telegram on Android) scale only the font size,
+   and px boxes then cut lines in half. */
+.offer h3{margin:8px 0 6px;font-size:17px;line-height:1.3em;height:3.9em;-webkit-line-clamp:3;text-align:center}
+.offer p{margin:0;color:#3a3732;font-size:14px;line-height:1.43em;height:7.15em;-webkit-line-clamp:5}
+/* Row 1: deadline on the left, share icons on the right, both over the full width so a long
+   deadline ("Ещё 5 дней · до 08.12") is not cut to half the card on 320px phones. */
+.foot{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(30px,auto) auto;gap:8px;margin-top:12px;
   align-items:center;justify-items:center}
 .foot .btn{justify-self:stretch}
-.foot .until{margin:0;font-size:12px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.foot .until{grid-area:1/1/2/3;justify-self:start;margin:0;font-size:12px;white-space:nowrap;
+  max-width:calc(100% - 110px);overflow:hidden;text-overflow:ellipsis}
+.foot .share{grid-area:1/1/2/3;justify-self:end}
+/* 300-330px screens (small phones, page zoom): smaller share icons leave room for the deadline. */
+@media (max-width:330px){.foot .share{gap:4px}.foot .share a{width:26px;height:26px}
+  .foot .share svg{width:15px;height:15px}.foot .until{max-width:calc(100% - 90px)}}
 .foot .share{margin:0}
 .until{display:inline-block;margin-top:8px;padding:3px 8px;border-radius:6px;
   background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:600}
@@ -90,7 +99,7 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
 .offer{transition:box-shadow .3s}
 .offer.shared{box-shadow:0 0 0 3px var(--accent)}
 .actions{display:flex;gap:8px;margin-top:12px}
-.btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 10px;
+.btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:2.86em;padding:0 6px;
   box-sizing:border-box;min-width:0;border-radius:10px;border:1px solid var(--line);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;text-decoration:none;font-size:14px;font-weight:600;background:#fff}
 .btn svg{width:18px;height:18px;flex:none}
