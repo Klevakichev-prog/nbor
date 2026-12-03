@@ -16,10 +16,13 @@
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
 a{color:inherit}
-header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;
-  border-bottom:1px solid var(--line)}
 /* iOS 26 Safari / Telegram draw the page under a translucent top bar: the sticky header
-   stops below it and the feed showed through above. Paint the page background up there. */
+   stops below it and the feed showed through above. The header's own box reaches --hx above
+   its content (padding, pulled up by the negative margin and top), so its background covers
+   that bar. A ::before painted outside the box worked on iPhone, but not on iPad (03.12). */
+:root{--hx:160px}
+header{position:sticky;top:calc(-1 * var(--hx));margin-top:calc(-1 * var(--hx));z-index:5;
+  background:var(--bg);padding:calc(14px + var(--hx)) 16px 8px;border-bottom:1px solid var(--line)}
 header::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:100vh;
   background:var(--bg);pointer-events:none}
 .brand{display:flex;align-items:baseline;gap:8px}
@@ -168,13 +171,16 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 16px 30p
 .about summary{cursor:pointer;text-align:center;font-weight:600;color:var(--ink)}
 .about p{margin:8px 0}
 /* Phone: a whole card fits on the screen. The sticky header slides away while scrolling
-   down and comes back on scrolling up; the photo takes what is left after the text blocks,
+   down and comes back on scrolling up (on any touch screen: a tablet too, where header +
+   card did not fit); the photo takes what is left after the text blocks,
    so card = screen height. fitCards() measures the text part (it grows with the phone's
    font setting) and sets --pic-h; on short screens it also shrinks the text (--card-zoom)
    so the photo keeps a usable size. The clamp() is the fallback before the script runs. */
 header{transition:transform .25s}
-@media (max-width:899px){
+@media (max-width:899px),(pointer:coarse){
   header.hide{transform:translateY(-100%)}
+}
+@media (max-width:899px){
   .offer .pic{aspect-ratio:auto;height:clamp(150px,calc(100vh - 392px),460px);
     height:var(--pic-h,clamp(150px,calc(100svh - 392px),460px))}
   .offer .body{zoom:var(--card-zoom,1)}
@@ -196,8 +202,13 @@ header{transition:transform .25s}
   .cards .offer .body{flex:1}
   .cards .foot{margin-top:auto;padding-top:12px}
   .cards .place .links{margin-top:auto;padding-top:8px}
-  .cards .pic{flex:none;aspect-ratio:auto;height:clamp(150px,calc(100vh - 480px),360px)}
+  /* 550 px = header (~154) + card text (~370) + gap: the header stays with a mouse. */
+  .cards .pic{flex:none;aspect-ratio:auto;height:clamp(150px,calc(100vh - 550px),360px)}
   main:not(.grid){max-width:720px}
+}
+/* Touch tablet: the header slides away while scrolling, so the photo gets its height back. */
+@media (min-width:900px) and (pointer:coarse){
+  .cards .pic{height:clamp(150px,calc(100vh - 420px),360px)}
 }
 </style>
 <meta property="og:type" content="website">
@@ -701,18 +712,22 @@ document.getElementById("foot").textContent =
   `Акции собраны из открытых страниц заведений, обновлено ${fmt(DATA.today)}. Условия уточняйте у заведения.`;
 Votes.load();
 render();
-// Phone: hide the header while scrolling down, show it on scrolling up (see header.hide).
+// Touch screen (phone, tablet): hide the header while scrolling down, show it on scrolling
+// up (see header.hide).
 // The distance counts from where the direction last changed, not per scroll event: a slow
 // finger scroll on Android moves a few px per event, and a per-event threshold never fired,
 // so the header stayed over the card. Coming back needs a deliberate move up, not a jitter.
 const PHONE = matchMedia("(max-width:899px)");
+const TOUCH = matchMedia("(max-width:899px),(pointer:coarse)");
 const headerEl = document.querySelector("header");
+// Visible header height: the box also holds --hx of background above the screen top.
+const headerH = () => headerEl.offsetHeight + parseFloat(getComputedStyle(headerEl).marginTop);
 let lastY = window.scrollY, dir = 0, turnY = lastY;
 window.addEventListener("scroll", () => {
-  const y = window.scrollY, h = headerEl.offsetHeight, d = Math.sign(y - lastY);
+  const y = window.scrollY, h = headerH(), d = Math.sign(y - lastY);
   if (d && d !== dir) { dir = d; turnY = lastY; }
   if (y <= h) headerEl.classList.remove("hide");
-  else if (PHONE.matches && dir > 0 && y - turnY > 12 && document.activeElement.id !== "q") headerEl.classList.add("hide");
+  else if (TOUCH.matches && dir > 0 && y - turnY > 12 && document.activeElement.id !== "q") headerEl.classList.add("hide");
   else if (dir < 0 && turnY - y > 40) headerEl.classList.remove("hide");
   lastY = y;
 }, {passive: true});
@@ -748,8 +763,8 @@ if (location.hash.startsWith("#a-")) {
   const id = decodeURIComponent(location.hash.slice(3));
   const card = [...document.querySelectorAll("[data-oid]")].find(el => el.dataset.oid === id);
   if (card) {
-    // Card top just under the sticky header; on a phone the header slides away (scrolling down).
-    const head = PHONE.matches ? 0 : document.querySelector("header").getBoundingClientRect().height;
+    // Card top just under the sticky header; on a touch screen it slides away (scrolling down).
+    const head = TOUCH.matches ? 0 : headerH();
     window.scrollTo(0, card.getBoundingClientRect().top + window.scrollY - head - 8);
     card.classList.add("shared");
     setTimeout(() => card.classList.remove("shared"), 2500);
