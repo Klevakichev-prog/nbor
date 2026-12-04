@@ -544,6 +544,20 @@ const Captcha = {
       turnstile.execute("#ts");
     }));
   },
+  // A token is single-use and lives 300 s: get one as soon as a card is picked,
+  // so the vote button sends at once. take() hands it out (or a fresh one).
+  early: null,  // {at, promise}
+  prefetch() {
+    if (this.early && Date.now() - this.early.at < 240e3) return;
+    const early = {at: Date.now(), promise: this.token()};
+    early.promise.catch(() => { if (this.early === early) this.early = null; });
+    this.early = early;
+  },
+  take() {
+    const early = this.early;
+    this.early = null;
+    return early && Date.now() - early.at < 240e3 ? early.promise.catch(() => this.token()) : this.token();
+  },
 };
 
 // Votes: one per phone and match (localStorage). With B.votes_url the vote goes
@@ -554,7 +568,6 @@ const Votes = {
   url: B && B.votes_url && location.protocol !== "file:" ? B.votes_url : "",
   cup: B ? `${B.title}:${B.start}` : "",
   remote: null,  // {match: {place: votes}} once loaded, false if loading failed
-  sending: {},   // match -> place while the vote is on its way
   failed: {},    // match -> message for the voter
   picked: {},    // match -> place chosen on this screen, not sent until "Проголосовать"
   key: m => `ryadom:vote:${B.title}:${B.start}:${m}`,
@@ -568,27 +581,27 @@ const Votes = {
       return id;
     } catch (e) { return "anon"; }
   },
+  // The vote shows as accepted at once; the request finishes in the background
+  // (keepalive: it survives closing the page). A refusal takes the vote back.
   cast(m, place) {
-    if (!this.url) { this.keep(m, place); render(); return; }
-    this.sending[m] = place;
+    this.keep(m, place);
     delete this.failed[m];
     render();
-    Captcha.token()
-      .then(token => fetch(this.url, {method: "POST", body: JSON.stringify(
+    if (!this.url) return;
+    const fail = message => {
+      try { localStorage.removeItem(this.key(m)); } catch (e) {}
+      this.failed[m] = message;
+      render();
+    };
+    const robot = "Не удалось проверить, что вы не робот. Попробуйте ещё раз.";
+    Captcha.take()
+      .then(token => fetch(this.url, {method: "POST", keepalive: true, body: JSON.stringify(
         {cup: this.cup, match: +m, place, voter: this.voter(), token})}))
       .then(r => r.json())
       .then(res => {
-        if (res.ok) this.keep(m, place);
-        else this.failed[m] = {
-          captcha: "Не удалось проверить, что вы не робот. Попробуйте ещё раз.",
-          "match closed": "Этот матч уже закрыт. Обновите страницу.",
-        }[res.error] || "Голос не принят. Попробуйте ещё раз.";
-      }, e => {
-        this.failed[m] = e.message === "captcha"
-          ? "Не удалось проверить, что вы не робот. Попробуйте ещё раз."
-          : "Нет связи. Попробуйте ещё раз.";
-      })
-      .then(() => { delete this.sending[m]; render(); });
+        if (!res.ok) fail({captcha: robot, "match closed": "Этот матч уже закрыт. Обновите страницу."}[res.error]
+          || "Голос не принят. Попробуйте ещё раз.");
+      }, e => fail(e.message === "captcha" ? robot : "Голос не дошёл: нет связи. Попробуйте ещё раз."));
   },
   tally(m) {
     if (this.url) return (this.remote || {})[m] || {};
@@ -705,15 +718,14 @@ function battleView() {
     head += `<span>${now.round} · матч ${now.n + 1} из ${matches.length} · ${fmt(now.date)}</span>`;
     body += `<div class="duel-wait">${loadNote}</div>`;
   } else if (now) {
-    const mine = Votes.mine(now.n), sending = Votes.sending[now.n], failed = Votes.failed[now.n];
-    const picked = sending || Votes.picked[now.n];
+    const mine = Votes.mine(now.n), failed = Votes.failed[now.n], picked = Votes.picked[now.n];
     head += `<span>${now.round} · матч ${now.n + 1} из ${matches.length} · ${fmt(now.date)}</span>`;
     body += `<div class="duel">${fighter(now, now.a, mine, picked)}<div class="vs">VS</div>${fighter(now, now.b, mine, picked)}</div>`
       + (mine ? `<div class="vote-note ok">✓ Голос за ${esc(byId[mine].name)} принят. Итоги — завтра.</div>`
-        : `<button class="cast" data-cast="${now.n}"${picked && !sending ? "" : " disabled"}>${
-            sending ? "Отправляем голос…" : picked ? `Проголосовать за ${esc(byId[picked].name)}` : "Проголосовать"}</button>`
+        : `<button class="cast" data-cast="${now.n}"${picked ? "" : " disabled"}>${
+            picked ? `Проголосовать за ${esc(byId[picked].name)}` : "Проголосовать"}</button>`
           + (failed ? `<div class="vote-note err">${esc(failed)}</div>`
-            : sending ? `<div class="vote-note">Голос за ${esc(byId[sending].name)} уходит, это пара секунд.</div>` : `<div class="vote-note">${picked ? "Проверьте выбор и нажмите кнопку." : "Выберите кофейню, за которую голосуете."} Один голос в день.</div>`));
+            : `<div class="vote-note">${picked ? "Проверьте выбор и нажмите кнопку." : "Выберите кофейню, за которую голосуете."} Один голос в день.</div>`));
   } else if (last.pending) {
     head += `<span>Кубок разыгран</span>`;
     body += `<div class="duel-wait">${loadNote}</div>`;
@@ -764,17 +776,17 @@ document.addEventListener("click", e => {
   if (!t) return;
   if (t.dataset.pick) {
     const [m, place] = t.dataset.pick.split(":");
-    if (Votes.mine(m) || Votes.sending[m]) return;
+    if (Votes.mine(m)) return;
     Votes.picked[m] = place;
     delete Votes.failed[m];
     // Warm up the robot check while the voter reaches for the button.
-    if (Votes.url && Captcha.key) Captcha.load().catch(() => {});
+    if (Votes.url && Captcha.key) Captcha.prefetch();
     render();
     return;
   }
   if (t.dataset.cast) {
     const m = t.dataset.cast, place = Votes.picked[m];
-    if (place && !Votes.mine(m) && !Votes.sending[m]) Votes.cast(m, place);
+    if (place && !Votes.mine(m)) Votes.cast(m, place);
     return;
   }
   if ((t.dataset.tab || t.dataset.cat) && state.place) { state.place = ""; document.getElementById("q").value = ""; }
