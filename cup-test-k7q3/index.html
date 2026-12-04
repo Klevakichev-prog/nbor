@@ -139,7 +139,11 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
 .fighter .nm{padding:8px 10px 10px}
 .fighter .nm b{display:block;font-size:15px;line-height:1.2}
 .fighter .nm span{color:var(--muted);font-size:12px}
-.fighter.mine{box-shadow:0 0 0 3px var(--accent)}
+.fighter.mine,.fighter.picked{box-shadow:0 0 0 3px var(--accent)}
+.cast{display:block;width:100%;margin-top:12px;padding:14px;border:0;border-radius:14px;background:var(--accent);
+  color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.cast:disabled{background:var(--line);color:var(--muted);cursor:default}
+.duel-wait{background:var(--card);border-radius:16px;padding:40px 14px;text-align:center;color:var(--muted)}
 .fighter.dim{opacity:.55}
 .vote-note{margin:12px 2px 0;font-size:14px;color:var(--muted);text-align:center}
 .vote-note.ok{color:var(--ok);font-weight:600}
@@ -552,6 +556,7 @@ const Votes = {
   remote: null,  // {match: {place: votes}} once loaded, false if loading failed
   sending: {},   // match -> place while the vote is on its way
   failed: {},    // match -> message for the voter
+  picked: {},    // match -> place chosen on this screen, not sent until "Проголосовать"
   key: m => `ryadom:vote:${B.title}:${B.start}:${m}`,
   mine(m) { try { return localStorage.getItem(this.key(m)); } catch (e) { return null; } },
   keep(m, place) { try { localStorage.setItem(this.key(m), place); } catch (e) {} },
@@ -589,8 +594,8 @@ const Votes = {
     if (this.url) return (this.remote || {})[m] || {};
     const v = this.mine(m); return v ? {[v]: 1} : {};
   },
-  // Results are needed once a match is over; until they arrive the tab waits.
-  waiting() { return Boolean(this.url) && !this.remote && todayIso > B.start; },
+  // Shared results not here yet: finished matches have no winner until they come.
+  pending() { return Boolean(this.url) && !this.remote; },
   load() {
     if (!this.url) return;
     fetch(`${this.url}?cup=${encodeURIComponent(this.cup)}`).then(r => r.json())
@@ -613,7 +618,8 @@ function cupMatches() {
     const next = [];
     for (let i = 0; i < round.length; i += 2) {
       const m = {n: matches.length, round: name, date: addDays(B.start, day++), a: round[i], b: round[i + 1]};
-      if (m.a && m.b && m.date < todayIso) {
+      if (m.a && m.b && m.date < todayIso && Votes.pending()) m.pending = true;
+      else if (m.a && m.b && m.date < todayIso) {
         const t = Votes.tally(m.n);
         m.votes = [t[m.a] || 0, t[m.b] || 0];
         m.tie = m.votes[0] === m.votes[1];
@@ -631,10 +637,11 @@ function cupMatches() {
 const cover = id => (B.entrants.find(e => e.place === id) || {}).image || "";
 const thumb = id => (B.entrants.find(e => e.place === id) || {}).thumb || "";
 
-function fighter(m, id, mine) {
+// A card only picks the place; the vote goes with the "Проголосовать" button.
+function fighter(m, id, mine, picked) {
   const p = byId[id];
-  const cls = mine ? (mine === id ? " mine" : " dim") : "";
-  return `<button class="fighter${cls}" data-vote="${m.n}:${id}"${mine ? " disabled" : ""}>
+  const cls = mine ? (mine === id ? " mine" : " dim") : picked ? (picked === id ? " picked" : " dim") : "";
+  return `<button class="fighter${cls}" data-pick="${m.n}:${id}"${mine ? " disabled" : ""}>
     ${pic(cover(id), thumb(id))}
     <div class="nm"><b>${esc(p.name)}</b><span>${esc(p.address)}</span></div></button>`;
 }
@@ -685,9 +692,7 @@ function cupRules() {
 
 function battleView() {
   if (!B) return `<div class="empty">Батла пока нет.</div>`;
-  if (Votes.waiting()) return Votes.remote === false
-    ? `<div class="empty">Не удалось загрузить итоги. Обновите страницу.</div>`
-    : `<div class="empty">Загружаем итоги…</div>`;
+  const loadNote = Votes.remote === false ? "Не удалось загрузить итоги. Обновите страницу." : "Загружаем итоги…";
   const matches = cupMatches(), last = matches[matches.length - 1];
   const now = matches.find(m => m.date === todayIso);
   const yesterday = matches.find(m => m.date === addDays(todayIso, -1));
@@ -695,20 +700,31 @@ function battleView() {
   let body = "";
   if (todayIso < B.start) {
     head += `<span>Старт ${fmt(B.start)}: 8 кофеен, один матч в день</span>`;
+  } else if (now && !(now.a && now.b)) {
+    // Today's pair depends on results that are still loading.
+    head += `<span>${now.round} · матч ${now.n + 1} из ${matches.length} · ${fmt(now.date)}</span>`;
+    body += `<div class="duel-wait">${loadNote}</div>`;
   } else if (now) {
     const mine = Votes.mine(now.n), sending = Votes.sending[now.n], failed = Votes.failed[now.n];
+    const picked = sending || Votes.picked[now.n];
     head += `<span>${now.round} · матч ${now.n + 1} из ${matches.length} · ${fmt(now.date)}</span>`;
-    body += `<div class="duel">${fighter(now, now.a, mine || sending)}<div class="vs">VS</div>${fighter(now, now.b, mine || sending)}</div>`
+    body += `<div class="duel">${fighter(now, now.a, mine, picked)}<div class="vs">VS</div>${fighter(now, now.b, mine, picked)}</div>`
       + (mine ? `<div class="vote-note ok">✓ Голос за ${esc(byId[mine].name)} принят. Итоги — завтра.</div>`
-        : sending ? `<div class="vote-note">Отправляем голос за ${esc(byId[sending].name)}…</div>`
-        : failed ? `<div class="vote-note err">${esc(failed)}</div>`
-        : `<div class="vote-note">Нажмите на кофейню, за которую голосуете. Один голос в день.</div>`);
+        : `<button class="cast" data-cast="${now.n}"${picked && !sending ? "" : " disabled"}>${
+            sending ? "Отправляем голос…" : picked ? `Проголосовать за ${esc(byId[picked].name)}` : "Проголосовать"}</button>`
+          + (failed ? `<div class="vote-note err">${esc(failed)}</div>`
+            : sending ? `<div class="vote-note">Голос за ${esc(byId[sending].name)} уходит, это пара секунд.</div>` : `<div class="vote-note">${picked ? "Проверьте выбор и нажмите кнопку." : "Выберите кофейню, за которую голосуете."} Один голос в день.</div>`));
+  } else if (last.pending) {
+    head += `<span>Кубок разыгран</span>`;
+    body += `<div class="duel-wait">${loadNote}</div>`;
   } else if (last.winner) {
     head += `<span>Кубок разыгран</span>`;
     body += `<div class="champ">🏆 ${esc(byId[last.winner].name)} — лучшая кофейня района</div>`;
   }
   head += `</div>`;
   if (yesterday && yesterday.winner) body += resultCard(yesterday, "Вчера");
+  else if (yesterday && yesterday.pending) body += `<div class="result"><div class="row"><b>Вчера: ${
+    esc(byId[yesterday.a].name)} — ${esc(byId[yesterday.b].name)}</b></div><div class="meta">${loadNote}</div></div>`;
   let round = "", grid = "";
   for (const m of matches) {
     if (m.round !== round) { round = m.round; grid += `<div class="section">${round}</div>`; }
@@ -744,11 +760,21 @@ function render() {
 }
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-tab],[data-cat],[data-place],[data-vote]");
+  const t = e.target.closest("[data-tab],[data-cat],[data-place],[data-pick],[data-cast]");
   if (!t) return;
-  if (t.dataset.vote) {
-    const [m, place] = t.dataset.vote.split(":");
-    if (!Votes.mine(m) && !Votes.sending[m]) Votes.cast(m, place);
+  if (t.dataset.pick) {
+    const [m, place] = t.dataset.pick.split(":");
+    if (Votes.mine(m) || Votes.sending[m]) return;
+    Votes.picked[m] = place;
+    delete Votes.failed[m];
+    // Warm up the robot check while the voter reaches for the button.
+    if (Votes.url && Captcha.key) Captcha.load().catch(() => {});
+    render();
+    return;
+  }
+  if (t.dataset.cast) {
+    const m = t.dataset.cast, place = Votes.picked[m];
+    if (place && !Votes.mine(m) && !Votes.sending[m]) Votes.cast(m, place);
     return;
   }
   if ((t.dataset.tab || t.dataset.cat) && state.place) { state.place = ""; document.getElementById("q").value = ""; }
