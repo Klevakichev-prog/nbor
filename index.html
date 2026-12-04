@@ -34,6 +34,9 @@ header::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:10
 .tab{flex:1;padding:8px;border-radius:10px;border:0;background:transparent;font:inherit;
   font-weight:600;color:var(--muted);cursor:pointer}
 .tab.on{background:var(--ink);color:#fff}
+/* Battle tab while today's match still waits for this phone's vote */
+.tab.new::after{content:"новое";margin-left:5px;padding:1px 6px;border-radius:999px;
+  background:var(--accent);color:#fff;font-size:11px;font-weight:700;vertical-align:2px}
 .chips{display:flex;gap:6px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
@@ -629,6 +632,13 @@ const ymOf = id => B.entrants.find(e => e.place === id).ym;
 const seeds = () => B.entrants.map((e, i) => [e, i])
   .sort(([x, i], [y, j]) => y.ym[0] - x.ym[0] || y.ym[1] - x.ym[1] || i - j).map(([e]) => e.place);
 
+// True when there is no match today or this phone already voted in it:
+// the Battle tab shows a "новое" badge otherwise.
+function hasVotedToday() {
+  const now = B && cupMatches().find(m => m.date === todayIso);
+  return !now || Boolean(Votes.mine(now.n));
+}
+
 function cupMatches() {
   const rank = seeds();
   let round = B.entrants.map(e => e.place), matches = [], day = 0;
@@ -773,6 +783,8 @@ function render() {
   document.getElementById("chips").style.display = state.tab === "battle" ? "none" : "";
   document.getElementById("q").style.display = state.tab === "battle" ? "none" : "";
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === state.tab));
+  const battleTab = document.querySelector('[data-tab="battle"]');
+  if (battleTab) battleTab.classList.toggle("new", !hasVotedToday());
   // First render runs before fitCards() is set up below; later ones fit if no card was there yet.
   if (window.fitReady && !document.documentElement.style.getPropertyValue("--pic-h")) fitCards();
 }
