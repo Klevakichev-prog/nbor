@@ -590,7 +590,8 @@ function mastersView() {
       const btns = [
         m.phone && `<a class="btn main" href="tel:${m.phone.replace(/[^+\d]/g, "")}"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Позвонить</a>`,
         m.telegram && `<a class="btn" href="https://t.me/${esc(m.telegram.replace(/^@/, ""))}" target="_blank" rel="noopener"><svg><use href="#tg"/></svg>Telegram</a>`,
-        m.instagram && `<a class="btn" href="${m.post || igUrl(m.instagram)}" target="_blank" rel="noopener"><svg><use href="#ig"/></svg>Instagram</a>`
+        m.instagram && `<a class="btn" href="${m.post || igUrl(m.instagram)}" target="_blank" rel="noopener"><svg><use href="#ig"/></svg>Instagram</a>`,
+        m.site && `<a class="btn" href="${esc(m.site)}" target="_blank" rel="noopener">Сайт</a>`
       ].filter(Boolean);
       return `<article class="offer" data-mid="${esc(m.id)}">
         ${m.image ? pic(m.image, m.thumb) : ""}
