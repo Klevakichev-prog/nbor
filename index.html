@@ -99,8 +99,8 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
   max-width:calc(100% - 110px);overflow:hidden;text-overflow:ellipsis}
 .foot .share{grid-area:1/1/2/3;justify-self:end}
 /* 300-330px screens (small phones, page zoom): smaller share icons leave room for the deadline. */
-@media (max-width:330px){.foot .share{gap:4px}.foot .share a{width:26px;height:26px}
-  .foot .share svg{width:15px;height:15px}.foot .until{max-width:calc(100% - 90px)}}
+@media (max-width:330px){.foot .share,.mrow .share{gap:4px}.foot .share a,.mrow .share a{width:26px;height:26px}
+  .foot .share svg,.mrow .share svg{width:15px;height:15px}.mrow .like{padding:5px 10px}.foot .until{max-width:calc(100% - 90px)}}
 .foot .share{margin:0}
 .until{display:inline-block;margin-top:8px;padding:3px 8px;border-radius:6px;
   background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:600}
@@ -118,6 +118,13 @@ main{padding:8px 16px 40px;max-width:720px;margin:0 auto}
 .like:disabled{cursor:default}
 .like:disabled:not(.on){opacity:.5}
 .like-err{margin-top:6px;font-size:12px;color:var(--accent);text-align:center}
+/* Master card: likes on the left, share icons on the right (like the deadline row of an offer);
+   then the contacts in two rows: the call button alone, the rest side by side under it. */
+.mrow{display:flex;align-items:center;gap:8px;margin-top:10px}
+.mrow .likes{margin:0;justify-content:flex-start}
+.mfoot{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.mfoot .btn{flex:1 1 0}
+.mfoot .call{flex-basis:100%}
 .offer.shared{box-shadow:0 0 0 3px var(--accent)}
 .actions{display:flex;gap:8px;margin-top:12px}
 .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:2.86em;padding:0 6px;
@@ -343,7 +350,9 @@ if (!B) document.querySelector('[data-tab="battle"]').remove();
 // it never touches the first load, the feeds, or their search.
 const HAS_MASTERS = !!DATA.has_masters;
 if (!HAS_MASTERS) document.querySelector('[data-tab="masters"]').remove();
-const state = {tab: ["#places", ...(HAS_MASTERS ? ["#masters"] : []), ...(B ? ["#battle"] : [])].includes(location.hash) ? location.hash.slice(1) : "offers", cat: "all", mcat: "all", msub: "all", q: "", mq: "", place: ""};
+// #m-<id> from a master's share button opens the masters tab on that master.
+const SHARED_MASTER = HAS_MASTERS && location.hash.startsWith("#m-") ? decodeURIComponent(location.hash.slice(3)) : "";
+const state = {tab: SHARED_MASTER ? "masters" : ["#places", ...(HAS_MASTERS ? ["#masters"] : []), ...(B ? ["#battle"] : [])].includes(location.hash) ? location.hash.slice(1) : "offers", cat: "all", mcat: "all", msub: "all", q: "", mq: "", place: ""};
 const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const days = d => Math.round((new Date(d + "T00:00:00") - today) / 864e5);
 const fmt = d => new Date(d + "T00:00:00").toLocaleDateString("ru-RU", {day:"numeric", month:"long"});
@@ -426,7 +435,7 @@ const shuffleKey = Object.fromEntries(DATA.offers.map(o => [o.id, Math.random()]
 const listOrder = (a, b) => isTop(b) - isTop(a) || isNew(b) - isNew(a) || isFresh(b) - isFresh(a)
   || (isFresh(a) ? b.posted.localeCompare(a.posted) : shuffleKey[a.id] - shuffleKey[b.id]);
 
-// Share an offer: a link to the site that opens on this card (#a-<id>).
+// Share a card: a link to the site that opens on it (#a-<id> an offer, #m-<id> a master).
 // The link carries ?s=<network> so a visit from a share differs from a channel
 // post (?c=tg) in the analytics.
 // Icons: Simple Icons (CC0), https://simpleicons.org
@@ -439,9 +448,9 @@ const SHARE = [
   ["WhatsApp", "#25D366", (t, u) => `https://wa.me/?text=${t}%20${u}`,
     "M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"],
 ];
-function shareLinks(o, p) {
-  const t = encodeURIComponent(`${p.name}: ${o.title}`);
-  const u = name => encodeURIComponent(`${SITE_URL}?s=${name.toLowerCase()}#a-${encodeURIComponent(o.id)}`);
+function shareLinks(text, hash) {
+  const t = encodeURIComponent(text);
+  const u = name => encodeURIComponent(`${SITE_URL}?s=${name.toLowerCase()}#${hash}`);
   return `<span class="share">` + SHARE.map(([name, color, href, d]) =>
     `<a href="${href(t, u(name))}" target="_blank" rel="noopener" title="Поделиться в ${name}" aria-label="Поделиться в ${name}"
       style="background:${color}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg></a>`).join("") + `</span>`;
@@ -472,7 +481,7 @@ function offerCard(o, mode) {
       <h3 class="clamp">${esc(o.title)}</h3>
       <p class="clamp">${esc(o.details)}</p>
       <div class="foot">
-        <span class="until${soft ? " soft" : ""}">${u}</span>${shareLinks(o, p)}
+        <span class="until${soft ? " soft" : ""}">${u}</span>${shareLinks(`${p.name}: ${o.title}`, `a-${encodeURIComponent(o.id)}`)}
         ${o.post ? `<a class="btn main" href="${o.post}" target="_blank" rel="noopener" aria-label="Смотреть пост в Instagram"><svg><use href="#ig"/></svg>Смотреть</a>` : "<span></span>"}
         ${mapUrl(p, o) ? `<a class="btn" href="${mapUrl(p, o)}" target="_blank" rel="noopener" aria-label="Открыть на Яндекс Картах"><svg><use href="#ym"/></svg>На карте</a>` : "<span></span>"}
       </div>
@@ -574,7 +583,17 @@ function loadMasters() {
   fetch("masters.json").then(r => r.ok ? r.json() : Promise.reject())
     .then(M => { mastersOrder = M.map(m => [Math.random(), m]).sort((a, b) => a[0] - b[0]).map(x => x[1]); })
     .catch(() => { mastersFailed = true; })
-    .then(() => { if (state.tab === "masters") render(); });
+    .then(() => { if (state.tab === "masters") { render(); showSharedMaster(); } });
+}
+function showSharedMaster() {
+  const card = SHARED_MASTER && [...document.querySelectorAll("[data-mid]")].find(el => el.dataset.mid === SHARED_MASTER);
+  if (!card) return;
+  window.scrollTo(0, card.getBoundingClientRect().top + window.scrollY - (TOUCH.matches ? 0 : headerH()) - 8);
+  card.classList.add("shared");
+  const via = new URLSearchParams(location.search).get("s");
+  const m = mastersOrder.find(x => x.id === SHARED_MASTER);
+  track(via ? "shared-link" : "card-link", {master: m.name, ...(via ? {via} : {})});
+  setTimeout(() => card.classList.remove("shared"), 2500);
 }
 function mastersView() {
   loadMasters();
@@ -588,7 +607,7 @@ function mastersView() {
   return `<div class="count">${items.length} ${plural(items.length, "мастер", "мастера", "мастеров")}</div>` +
     cards(items.map(m => {
       const btns = [
-        m.phone && `<a class="btn main" href="tel:${m.phone.replace(/[^+\d]/g, "")}"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Позвонить</a>`,
+        m.phone && `<a class="btn main call" href="tel:${m.phone.replace(/[^+\d]/g, "")}"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Позвонить</a>`,
         m.telegram && `<a class="btn" href="https://t.me/${esc(m.telegram.replace(/^@/, ""))}" target="_blank" rel="noopener"><svg><use href="#tg"/></svg>Telegram</a>`,
         m.instagram && `<a class="btn" href="${m.post || igUrl(m.instagram)}" target="_blank" rel="noopener"><svg><use href="#ig"/></svg>Instagram</a>`,
         m.site && `<a class="btn" href="${esc(m.site)}" target="_blank" rel="noopener">Сайт</a>`
@@ -601,8 +620,9 @@ function mastersView() {
           <span class="kind kind-perm one">${esc(m.sub || MCATS[m.cat])}</span>
           <h3 class="clamp">${esc(m.service)}</h3>
           ${m.about ? `<p class="clamp">${esc(m.about)}</p>` : ""}
-          ${Likes.row(m.id)}
-          <div class="foot">${btns.map((x, i) => i === 2 ? x.replace('class="btn', 'style="grid-column:1/3" class="btn') : x).join("")}</div>
+          <div class="mrow">${Likes.row(m.id)}${shareLinks(`${m.name} — ${m.service}, Новая Боровая`, `m-${encodeURIComponent(m.id)}`)}</div>
+          ${Likes.err(m.id)}
+          <div class="mfoot">${btns.join("")}</div>
         </div></article>`;
     }).join(""));
 }
@@ -744,9 +764,9 @@ const Likes = {
     const thumb = v => `<svg viewBox="0 0 24 24"${v === "down" ? ' transform="rotate(180)"' : ""}><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>`;
     const btn = (v, label) => `<button class="like${mine === v ? " on" : ""}" data-like="${esc(id)}:${v}"`
       + `${mine ? " disabled" : ""} aria-label="${label}">${thumb(v)}${this.count(id, v)}</button>`;
-    return `<div class="likes">${btn("up", "Нравится")}${btn("down", "Не нравится")}</div>`
-      + (this.failed[id] ? `<div class="like-err">${esc(this.failed[id])}</div>` : "");
+    return `<div class="likes">${btn("up", "Нравится")}${btn("down", "Не нравится")}</div>`;
   },
+  err(id) { return this.failed[id] ? `<div class="like-err">${esc(this.failed[id])}</div>` : ""; },
   cast(id, v) {
     try { localStorage.setItem(this.key(id), v); } catch (e) {}
     this.sent[id] = v;
@@ -1024,9 +1044,10 @@ document.addEventListener("click", e => {
   if (t.dataset.tab) return track("tab", {tab: t.dataset.tab});
   if (t.dataset.cat) return track("category", {cat: CATS[t.dataset.cat] ? CATS[t.dataset.cat][0] : t.dataset.cat, tab: state.tab});
   if (t.dataset.place) return track("place-offers", {place: byId[t.dataset.place].name});
-  const card = t.closest("[data-pid]");
-  const data = {kind: linkKind(t), from: card ? (card.dataset.oid ? "offer" : "place") : "page"};
+  const card = t.closest("[data-pid]"), mcard = t.closest("[data-mid]");
+  const data = {kind: linkKind(t), from: card ? (card.dataset.oid ? "offer" : "place") : mcard ? "master" : "page"};
   if (card) data.place = byId[card.dataset.pid].name;
+  if (mcard) { const m = (mastersOrder || []).find(x => x.id === mcard.dataset.mid); if (m) data.master = m.name; }
   track("click", data);
 }, true);
 let searchTimer = 0, lastSearch = "";
